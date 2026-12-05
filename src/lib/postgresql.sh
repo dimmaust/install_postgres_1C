@@ -77,17 +77,6 @@ _pg_install_archive_packages() {
         die "Установленная версия PostgreSQL не соответствует ${TARGET_POSTGRESQL_VERSION}."
 }
 
-confirm_platform_compatibility() {
-    local phrase expected
-    [[ "$TARGET_1C_PLATFORM_COMPATIBILITY_CONFIRMED" == yes ]] && return 0
-    log_warn "Официальная публичная матрица подтверждает PostgreSQL ${TARGET_POSTGRESQL_VERSION} для Ubuntu ${TARGET_UBUNTU_RELEASE}, но не связывает его с точной сборкой платформы 1С ${TARGET_1C_PLATFORM}."
-    log_warn "Публичное описание ветки 8.3.27 указывает PostgreSQL 16. Совместимость с PostgreSQL 18.6-13.1C для этой сборки не подтверждена."
-    expected="EXPERIMENTAL ${TARGET_1C_PLATFORM} + PostgreSQL ${TARGET_POSTGRESQL_VERSION}"
-    printf '\nДля тестовой установки с неподтверждённой совместимостью введите точно:\n%s\n' "$expected"
-    read -r -p '> ' phrase
-    [[ "$phrase" == "$expected" ]] || die "Экспериментальная установка не подтверждена. Диски не изменены."
-}
-
 _pg_ensure_cluster_locale() {
     local file=/etc/locale.gen
     if locale -a | tr '[:upper:]' '[:lower:]' | grep -qx 'ru_ru.utf8'; then

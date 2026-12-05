@@ -17,8 +17,7 @@ selected RAID filesystem rather than being moved from the system disk.
 - PostgreSQL package: `18.6-13.1C` from the official 1C distribution.
 - Archive expected during initial development:
   `postgresql_18.6_13_ubuntu_24.04_x86_64_package.tar.bz2`.
-- 1C platform target: `8.3.27.2490` (exact PostgreSQL/platform compatibility
-  still requires confirmation from the applicable 1C release documentation).
+- 1C platform target: `8.3.27.2490`.
 
 ## RAID and filesystem policy
 
@@ -47,15 +46,26 @@ install_postgres_1C/
 The archive may also be placed beside `install.sh`; both locations are scanned.
 Vendor archives and extracted `.deb` files are excluded from Git.
 
-## Run
+## Installation
 
-On a clean Ubuntu Server 24.04 host, after cloning the repository and copying
-the licensed archive into the repository root or `packages/`:
+See **[Installation guide](docs/INSTALLATION.md)** for the complete clean-server
+procedure, archive verification, disk preparation warnings, installer prompts,
+and post-install checks.
+
+Quick start on a clean Ubuntu Server 24.04 host:
 
 ```bash
+sudo apt-get update
+sudo apt-get install -y git
+git clone https://github.com/dimmaust/install_postgres_1C.git
+cd install_postgres_1C
+# Copy the official 1C PostgreSQL archive into this directory or packages/.
 chmod +x install.sh
 sudo ./install.sh
 ```
+
+The archive is not stored in Git. Its exact filename and SHA-256 must match the
+values in `config/target.conf`; the installer checks both before APT changes.
 
 The current version validates the host and archive, classifies candidate disks,
 offers the supported RAID layouts, creates and verifies the selected RAID after
@@ -64,13 +74,14 @@ directly on RAID, configures text-log placement and offers restricted pgAdmin
 remote access. A saved storage state allows the installer to resume without
 repeating disk operations.
 
-**Compatibility caveat:** the public 1C matrix lists PostgreSQL `18.6-13.1C` on
+**Compatibility note:** the public 1C matrix lists PostgreSQL `18.6-13.1C` on
 Ubuntu `24.04`, but does not map that database build to the exact 1C platform
-build `8.3.27.2490`. The installer therefore requires a separate typed
-experimental confirmation unless exact-build compatibility has been officially
-confirmed. It does not install the 1C server platform itself. Remote pgAdmin
-access is configured separately; if the 1C application server is on another
-host, its source network must also be authorized before that server can connect.
+build `8.3.27.2490`. This is documented as an evidence limitation, not an
+interactive installation gate. The installer validates the selected archive's
+SHA-256 and Debian package metadata before system changes. It does not install
+the 1C server platform itself. Remote pgAdmin access is configured separately;
+if the 1C application server is on another host, its source network must also be
+authorized before that server can connect.
 
 ## Safety principles
 

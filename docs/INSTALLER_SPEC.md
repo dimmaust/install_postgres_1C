@@ -148,11 +148,11 @@ general guidance from settings validated for the exact PostgreSQL 1C build and
 platform. Keep a record of every changed setting and its source/rationale. Do
 not enable every packaged extension automatically.
 
-Target platform is 8.3.27.2490. The exact platform/build compatibility with
-PostgreSQL 18.6-13.1C must be explicitly confirmed from official 1C release
-documentation before the installer reports full compatibility. While it
-remains unconfirmed, require a separate typed experimental-installation phrase
-before APT changes or disk operations.
+Target platform is 8.3.27.2490. Record compatibility evidence accurately in the
+documentation, but do not require a separate experimental-installation prompt.
+The operator explicitly selects and runs this installer; archive integrity,
+SHA-256 and package metadata validation remain mandatory and independent of
+platform compatibility documentation.
 
 ## 10. Verification and recovery
 

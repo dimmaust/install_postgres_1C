@@ -83,8 +83,9 @@ present locally. The entry point currently:
   inputs, defaults the RAM reserve to 2 GiB while allowing an explicit 0 or
   another value, shows all values for confirmation and does not enable
   workload-specific extensions or risky durability options.
-- requires a separate typed confirmation for the unverified exact platform
-  build/PostgreSQL compatibility before APT changes or disk operations.
+- documents the available public platform/PostgreSQL compatibility evidence;
+  this is informational and does not add a separate interactive installation
+  confirmation. Archive SHA-256 and package metadata validation remain enforced.
 - keeps timestamped installer logs and backups of modified configuration files.
 
 ## Runtime verification performed on Ubuntu Server 24.04.4
@@ -119,9 +120,8 @@ the next mandatory test. Do not treat this milestone as production-ready.
 - The public 1C description of platform branch `8.3.27` mentions PostgreSQL 16
   support: <https://v8.1c.ru/platforma/news/novoe-v-platforme-8-3-27/>.
 - The exact platform build `8.3.27.2490` is not mapped to PostgreSQL `18.6-13.1C`
-  in the public matrix. The installer must not claim exact-build compatibility
-  until 1C confirms it; it now requires a separate typed experimental
-  confirmation before APT changes or disk operations.
+  in the public matrix. Do not claim exact-build compatibility until 1C confirms
+  it. This evidence gap is informational and does not block installation.
 - The initial tuning profile follows 1C's general guidance for PostgreSQL 9.6+
   and is explicitly treated as a starting point, not a final benchmarked profile:
   <https://its.1c.ru/db/content/metod8dev/src/developers/scalability/administration/postgresql/i8105866.htm>.
@@ -134,8 +134,8 @@ the next mandatory test. Do not treat this milestone as production-ready.
 ## Open verification items
 
 The exact compatibility of 1C platform `8.3.27.2490` with PostgreSQL
-`18.6-13.1C` must be confirmed from official documentation for that exact
-combination. Ubuntu/package compatibility alone is not sufficient evidence.
+`18.6-13.1C` remains undocumented in the public matrix. This is a documentation
+limitation, not an installer precondition.
 
 The observed pgAdmin connection proves TCP reachability and TLS encryption for
 the test client, but not certificate identity validation. Replace the snakeoil

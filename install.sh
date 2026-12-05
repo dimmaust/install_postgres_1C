@@ -16,7 +16,6 @@ main() {
     setup_logging
     check_target_system
     select_archive
-    confirm_platform_compatibility
     inspect_archive "${SELECTED_ARCHIVE}"
     ask_system_upgrade
     install_prerequisites
