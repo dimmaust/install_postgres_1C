@@ -1,0 +1,18 @@
+# The official 1C PostgreSQL distribution is supplied by the administrator.
+# Do not publish licensed vendor archives or extracted Debian packages.
+*.tar.bz2
+*.tar.gz
+*.deb
+packages/
+
+# Runtime state
+logs/
+work/
+*.log
+*.tmp
+
+# Local/editor/OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
