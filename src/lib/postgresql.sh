@@ -9,6 +9,20 @@ _pg_backup_config() {
     log_info "Резервная копия $file: $backup_dir/$(basename "$file")"
 }
 
+_pg_cluster_start_mode() {
+    local file="$1"
+    awk '
+        {
+            sub(/[[:space:]]*#.*/, "")
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+            if (length($0)) {
+                print
+                exit
+            }
+        }
+    ' "$file"
+}
+
 _pg_disable_automatic_cluster() {
     local file=/etc/postgresql-common/createcluster.conf
     mkdir -p "$(dirname "$file")"
@@ -170,13 +184,24 @@ _pg_configure_1c_profile() {
 
     (( total_mb > 0 && cpu_count > 0 )) || die "Определено некорректное количество RAM или физических CPU-ядер."
     printf '\nАппаратные ресурсы: RAM %s MiB, CPU %s физических ядер.\n' "$total_mb" "$cpu_count"
+    printf '\nПодсказка по резерву RAM:\n'
+    printf '  - Это память, которую установщик вычитает из RAM перед расчётом стартового профиля PostgreSQL.\n'
+    printf '  - Для Ubuntu Server без других прикладных служб можно начать с резерва 2 GiB.\n'
+    printf '  - Если на сервере работают другие службы, добавьте их пиковое потребление памяти к резерву ОС.\n'
+    printf '  - 0 означает, что вся обнаруженная RAM участвует в расчёте; ОС всё равно будет использовать память.\n'
+    printf '  - Если не знаете фактическое потребление, оставьте рекомендуемое значение 2 GiB и проверьте swap/доступную RAM под нагрузкой.\n'
     while true; do
-        read -r -p 'Сколько GiB RAM оставить ОС и другим службам? [0 если сервер выделен PostgreSQL]: ' reserve_gb
-        reserve_gb="${reserve_gb:-0}"
+        read -r -p 'Сколько GiB RAM оставить ОС и другим службам? [2]: ' reserve_gb
+        reserve_gb="${reserve_gb:-2}"
         [[ "$reserve_gb" =~ ^[0-9]+$ ]] || { log_warn "Введите целое число GiB."; continue; }
         (( reserve_gb * 1024 < total_mb )) || { log_warn "Резерв должен быть меньше общей RAM."; continue; }
         break
     done
+    printf '\nПодсказка по числу сеансов 1С:\n'
+    printf '  - Укажите максимальное число одновременно открытых сеансов во всех информационных базах этого кластера.\n'
+    printf '  - Это не количество заведённых пользователей: учитывайте только тех, кто реально работает одновременно.\n'
+    printf '  - Посмотрите список «Сеансы» в консоли администрирования кластера 1С в часы пик; желательно сделать несколько замеров.\n'
+    printf '  - Если статистики пока нет, оцените пиковое число одновременно работающих пользователей и ожидаемый рост.\n'
     while true; do
         read -r -p 'Ожидаемое максимальное число одновременных сеансов 1С: ' sessions
         [[ "$sessions" =~ ^[1-9][0-9]*$ ]] && break
@@ -277,12 +302,12 @@ _pg_set_postgres_password() {
         return 0
     fi
     while true; do
-        read -r -s -p 'Задайте пароль роли PostgreSQL postgres (SUPERUSER, не менее 16 символов): ' password
+        read -r -s -p 'Задайте пароль роли PostgreSQL postgres (SUPERUSER, не менее 8 символов): ' password
         printf '\n'
         read -r -s -p 'Повторите пароль: ' confirmation
         printf '\n'
         [[ "$password" == "$confirmation" ]] || { log_warn "Пароли не совпадают."; continue; }
-        ((${#password} >= 16)) || { log_warn "Пароль должен содержать не менее 16 символов."; continue; }
+        ((${#password} >= 8)) || { log_warn "Пароль должен содержать не менее 8 символов."; continue; }
         break
     done
     sql_password="${password//\'/\'\'}"
@@ -461,14 +486,17 @@ install_postgresql_cluster() {
         log_info "Создание кластера PostgreSQL 18/main непосредственно на RAID."
         LC_ALL="$TARGET_LOCALE" pg_createcluster --datadir="$pgdata" --logfile="$log_file" \
             --port="$TARGET_PORT" --locale="$TARGET_LOCALE" --encoding="$TARGET_ENCODING" \
-            --auth-local=peer --auth-host=scram-sha-256 --start-conf=auto 18 main
+            --start-conf=auto 18 main \
+            -- \
+            --auth-local=peer \
+            --auth-host=scram-sha-256
         [[ -d "$pgdata" ]] || die "pg_createcluster не создал каталог данных $pgdata"
         chown -R postgres:postgres "$pgdata"
     fi
 
     _pg_configure_text_logs
     _pg_configure_1c_profile
-    [[ "$(tr -d '[:space:]' < /etc/postgresql/18/main/start.conf)" == auto ]] || \
+    [[ "$(_pg_cluster_start_mode /etc/postgresql/18/main/start.conf)" == auto ]] || \
         die "Кластер не настроен на автоматический запуск при загрузке системы."
     systemctl daemon-reload
     systemctl enable postgresql.service

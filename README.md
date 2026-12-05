@@ -5,10 +5,11 @@ Ubuntu Server 24.04 LTS (amd64). The installer is designed to prepare storage
 before PostgreSQL is installed, so the cluster is created directly on the
 selected RAID filesystem rather than being moved from the system disk.
 
-> **Safety status:** the installer now contains destructive storage and system
-> configuration steps. Run it only on a clean test host after reviewing the
-> selected disk paths, serial numbers and typed confirmation phrase. It has not
-> yet been validated end-to-end on a clean Ubuntu Server 24.04 VM.
+> **Safety status:** the installer contains destructive storage and system
+> configuration steps. Run it only on a disposable test host after reviewing
+> selected disk paths, serial numbers and the typed confirmation phrase. A
+> first installation has been exercised on Ubuntu Server 24.04.4, but a complete
+> clean-system reinstall and post-reboot repeatability test are still pending.
 
 ## Target configuration
 

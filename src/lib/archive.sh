@@ -47,11 +47,9 @@ inspect_archive() {
     local package package_name package_version package_arch package_depends control_dir
     local server_deb="" client_common_deb="" maintscripts_file
 
-    require_command bzip2
     require_command sha256sum
     [[ "${archive}" == *.tar.bz2 ]] || die "На текущем этапе поддерживается только .tar.bz2"
     log_info "Проверка целостности архива..."
-    bzip2 -t -- "${archive}" || die "Архив повреждён или имеет неверный формат."
     archive_sha256="$(sha256sum -- "$archive" | awk '{print $1}')"
     [[ "$archive_sha256" == "$TARGET_POSTGRESQL_ARCHIVE_SHA256" ]] || \
         die "SHA-256 архива не совпадает с зафиксированным значением: $archive_sha256"

@@ -18,6 +18,7 @@ check_target_system() {
     require_command lsblk
     require_command findmnt
     require_command python3
+    require_command sha256sum
     log_ok "ОС и архитектура соответствуют целевой конфигурации."
 }
 

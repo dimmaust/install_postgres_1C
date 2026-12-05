@@ -40,9 +40,10 @@ present locally. The entry point currently:
 - checks Ubuntu release and architecture;
 - finds `.tar.bz2` archives in the repository root and `packages/`;
 - lets the administrator select an archive;
+- validates archive integrity, pinned SHA-256 and Debian package metadata
+  before any APT update, upgrade or package installation;
 - asks whether to update/upgrade APT (default Yes);
 - installs disk/RAID inspection prerequisites after confirmation;
-- validates archive integrity, pinned SHA-256 and Debian package metadata;
 - safely extracts only regular `.deb` archive members and inspects package
   control scripts, including the indirect `configure_version` →
   `create_main_cluster` path;
@@ -61,6 +62,10 @@ present locally. The entry point currently:
 - persists mdadm configuration, UUID-based fstab entries and initramfs updates;
 - records a root-owned storage state file so a later run verifies existing RAID
   instead of attempting to partition the disks again;
+- detects existing md arrays, mount/fstab entries and non-empty target mount
+  directories when the state file is missing, and stops for manual recovery;
+  if interruption left only partition metadata, disk classification excludes
+  those disks and warns against manually wiping signatures before inspection;
 - installs the archive's common packages first, disables automatic cluster
   creation, then installs the remaining 1C PostgreSQL packages through APT;
 - creates PostgreSQL 18/main directly on RAID, keeps `pg_wal` inside PGDATA,
@@ -74,18 +79,38 @@ present locally. The entry point currently:
   self-signed TLS certificate and warns that a trusted certificate should
   replace it for server identity verification.
 - calculates a documented starting 1C profile from available RAM, physical CPU
-  cores, reserved memory and expected concurrent 1C sessions; shows all values
-  for confirmation and does not enable workload-specific extensions or risky
-  durability options.
+  cores, reserved memory and expected concurrent 1C sessions; explains the
+  inputs, defaults the RAM reserve to 2 GiB while allowing an explicit 0 or
+  another value, shows all values for confirmation and does not enable
+  workload-specific extensions or risky durability options.
 - requires a separate typed confirmation for the unverified exact platform
   build/PostgreSQL compatibility before APT changes or disk operations.
 - keeps timestamped installer logs and backups of modified configuration files.
 
-The implementation has only passed static Bash parsing and focused contract
-tests in WSL (Ubuntu 26.04). It has NOT been executed end-to-end on Ubuntu Server 24.04. RAID
-creation, package installation, PostgreSQL startup, reboot persistence, remote
-pgAdmin connectivity and recovery from interrupted operations remain unverified
-on the target OS. Do not treat this milestone as production-ready.
+## Runtime verification performed on Ubuntu Server 24.04.4
+
+One installation run was performed on the disposable test VM on 2026-12-05.
+The operator supplied the following observed results:
+
+- `/dev/md0` was active RAID1 with both members present (`[2/2] [UU]`);
+- PostgreSQL `18.6-13.1C` cluster `18/main` was online on port 5432;
+- `data_directory` was `/srv/postgresql/data/18/main`;
+- `postgresql.service` was enabled and active; the cluster itself was online;
+- PostgreSQL reported `ssl=on`, `password_encryption=scram-sha-256`, and
+  `listen_addresses='*'`;
+- pgAdmin from `192.168.2.187` connected to `192.168.2.216`; a query against
+  `pg_stat_ssl` reported `ssl=true` and `TLSv1.3`;
+- UFW was inactive. The active `pg_hba.conf` allowed remote TLS/SCRAM access
+  for role `postgres` from `192.168.2.0/24` only;
+- the configured TLS certificate was Ubuntu's self-signed snakeoil certificate;
+  encryption was confirmed, but server identity validation was not.
+
+These observations verify the installed server state and one successful remote
+connection. They do NOT establish that the current installer version has been
+re-run from a clean OS image after the latest code changes, nor do they verify
+post-reboot persistence on the current code, all RAID layouts, or recovery from
+every interruption point. A clean reinstall and post-reboot validation remain
+the next mandatory test. Do not treat this milestone as production-ready.
 
 ## Official compatibility and tuning references
 
@@ -112,6 +137,7 @@ The exact compatibility of 1C platform `8.3.27.2490` with PostgreSQL
 `18.6-13.1C` must be confirmed from official documentation for that exact
 combination. Ubuntu/package compatibility alone is not sufficient evidence.
 
-Remote access syntax is checked locally, but a real TCP connection must still
-be tested from the selected pgAdmin client. A test from the database host cannot
-prove that external routing and firewall policy permit the intended client.
+The observed pgAdmin connection proves TCP reachability and TLS encryption for
+the test client, but not certificate identity validation. Replace the snakeoil
+certificate before production use. A clean-system reinstall and post-reboot
+repeatability test are still outstanding.

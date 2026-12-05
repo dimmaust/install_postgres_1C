@@ -44,9 +44,11 @@ architecture before installation.
 
 ## 4. System update and prerequisite packages
 
-Ask whether to run `apt-get update` and `apt-get upgrade`; default answer is
-Yes. Never reboot automatically. If a reboot is required, stop cleanly and
-explain how to resume.
+Validate the selected archive (integrity, pinned SHA-256, package metadata and
+maintainer-script assumptions) before any APT update, upgrade or package
+installation. Then ask whether to run `apt-get update` and `apt-get upgrade`;
+default answer is Yes. Never reboot automatically. If a reboot is required,
+stop cleanly and explain how to resume.
 
 Install only the required tools after confirmation. Expected utility set:
 `mdadm`, `parted`, `gdisk`, `util-linux`, `rsync`, `smartmontools`,
@@ -115,7 +117,8 @@ archive selected at runtime; do not hardcode assumptions based only on its name.
 ## 8. PostgreSQL configuration and remote access
 
 Ask for a database administration role password using hidden input and
-confirmation. Do not put passwords in command-line arguments, logs, shell
+confirmation; enforce a minimum of 8 characters and recommend a unique,
+stronger password. Do not put passwords in command-line arguments, logs, shell
 history, or Git. Keep the local `postgres` OS/database administration path
 available for recovery.
 
@@ -129,7 +132,16 @@ for the selected client.
 ## 9. 1C profile and tuning
 
 Do not apply arbitrary tuning values. Collect RAM, physical CPU core count,
-reserved memory, storage layout and expected concurrent 1C sessions. The
+reserved memory, storage layout and expected concurrent 1C sessions. Default
+the RAM reserve prompt to 2 GiB, while allowing an explicit 0 or another
+operator-entered value after showing the implications. Explain
+that the RAM reserve is deducted from the amount used to calculate the
+PostgreSQL profile, give a practical starting reference for a minimal Ubuntu
+Server host, and tell the operator to include peak memory use of other services.
+Explain that concurrent sessions means the peak number of simultaneously open
+1C sessions across the cluster's information bases, not the number of registered
+users; point to the cluster session list in the 1C administration console and
+recommend measuring during peak hours. The
 installer may offer the official general 1C PostgreSQL starting profile, but it
 must show the calculations and obtain confirmation. Clearly distinguish this
 general guidance from settings validated for the exact PostgreSQL 1C build and
@@ -157,8 +169,14 @@ Verify after installation and after reboot:
 - only the selected remote source can reach TCP/5432;
 - no unexpected cluster exists under `/var/lib/postgresql`.
 
-Maintain a timestamped log and backups of changed configuration files. Resume
-must be idempotent and must never repeat destructive disk operations blindly.
+Maintain a timestamped log and backups of changed configuration files. A
+verified `storage.state` allows an idempotent resume after storage creation. If
+the process is interrupted before that state is written, detect existing md
+arrays, mount/fstab entries or non-empty target mount directories and stop with
+manual recovery instructions. If interruption occurs after disk partitioning
+but before array creation, classify the affected disks as ineligible and explain
+that the installer will not wipe or resume partially partitioned disks
+automatically. Never repeat destructive disk operations blindly.
 
 ## 11. Explicit non-goals
 

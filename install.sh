@@ -17,12 +17,13 @@ main() {
     check_target_system
     select_archive
     confirm_platform_compatibility
+    inspect_archive "${SELECTED_ARCHIVE}"
     ask_system_upgrade
     install_prerequisites
-    inspect_archive "${SELECTED_ARCHIVE}"
     if load_storage_state; then
         log_info "Используется ранее созданная и проверенная RAID-конфигурация."
     else
+        _raid_detect_incomplete_setup
         show_disk_inventory
         if ask_yes_no_default_yes "Создать выбранную RAID-схему на перечисленных дисках? Это уничтожит все данные на них."; then
             create_raid_storage

@@ -171,6 +171,27 @@ load_storage_state() {
     verify_raid_storage
 }
 
+_raid_detect_incomplete_setup() {
+    local array mountpoint
+    local -a mountpoints=("$TARGET_DATA_MOUNT" "$TARGET_LOG_MOUNT")
+
+    for array in /dev/md0 /dev/md1; do
+        if [[ -e "$array" ]]; then
+            die "Обнаружен существующий массив $array, но нет проверенного storage.state. Возможна незавершённая предыдущая установка. Автоматическое форматирование/переиспользование запрещено. Проверьте mdadm --detail, /proc/mdstat, lsblk, /etc/fstab и состояние точек монтирования; затем выполните восстановление вручную."
+        fi
+    done
+
+    for mountpoint in "${mountpoints[@]}"; do
+        if findmnt -rn -M "$mountpoint" >/dev/null 2>&1 || \
+            awk -v m="$mountpoint" '$2 == m { found=1 } END { exit !found }' /etc/fstab; then
+            die "Точка $mountpoint уже смонтирована или прописана в /etc/fstab, но проверенный storage.state отсутствует. Возможна незавершённая предыдущая установка. Автоматическое изменение запрещено; сначала проверьте RAID, UUID, mount и /etc/fstab вручную."
+        fi
+        if [[ -d "$mountpoint" ]] && find "$mountpoint" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+            die "Каталог $mountpoint не пуст, но проверенный storage.state отсутствует. Возможна незавершённая предыдущая установка или посторонние данные. Автоматическое изменение запрещено; проверьте содержимое вручную."
+        fi
+    done
+}
+
 verify_raid_storage() {
     local detail expected_level expected_count expected_uuid mounted_uuid
     case "$RAID_LAYOUT" in
