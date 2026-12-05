@@ -34,9 +34,22 @@ Additional extension files observed in the server package include
 
 ## Current development milestone
 
-Repository scaffold and non-destructive preflight are being prepared. No disk
-partitioning, RAID creation, package installation, PostgreSQL configuration,
-or remote-access changes have been performed on a server.
+Initial repository scaffold and non-destructive preflight entry point are
+implemented and pushed to the `main` branch (initial commit `89c8fc7`). The
+entry point currently:
+
+- checks Ubuntu release and architecture;
+- finds `.tar.bz2` archives in the repository root and `packages/`;
+- lets the administrator select an archive;
+- asks whether to update/upgrade APT (default Yes);
+- installs disk/RAID inspection prerequisites after confirmation;
+- validates archive integrity and Debian package metadata;
+- displays the block-device inventory without modifying disks.
+
+The current entry point deliberately stops before disk classification,
+partitioning, RAID creation, PostgreSQL package installation, PostgreSQL
+configuration, and remote-access changes. No such operations have been
+performed on a server.
 
 ## Open verification item
 
