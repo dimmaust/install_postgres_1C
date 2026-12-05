@@ -5,10 +5,10 @@ Ubuntu Server 24.04 LTS (amd64). The installer is designed to prepare storage
 before PostgreSQL is installed, so the cluster is created directly on the
 selected RAID filesystem rather than being moved from the system disk.
 
-> **Safety status:** this repository is being developed in stages. The current
-> entry point performs preflight checks and archive inspection only. It does
-> not partition disks, create RAID arrays, install PostgreSQL, or change
-> PostgreSQL/network configuration.
+> **Safety status:** the installer now contains destructive storage and system
+> configuration steps. Run it only on a clean test host after reviewing the
+> selected disk paths, serial numbers and typed confirmation phrase. It has not
+> yet been validated end-to-end on a clean Ubuntu Server 24.04 VM.
 
 ## Target configuration
 
@@ -56,18 +56,28 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-The current development version validates the host, offers the configured
-APT update/upgrade step, installs inspection prerequisites, inventories disks,
-and inspects the selected archive. It deliberately stops before any destructive
-storage or database operation.
+The current version validates the host and archive, classifies candidate disks,
+offers the supported RAID layouts, creates and verifies the selected RAID after
+typed confirmation, installs the 1C PostgreSQL packages, creates the cluster
+directly on RAID, configures text-log placement and offers restricted pgAdmin
+remote access. A saved storage state allows the installer to resume without
+repeating disk operations.
+
+**Compatibility caveat:** the public 1C matrix lists PostgreSQL `18.6-13.1C` on
+Ubuntu `24.04`, but does not map that database build to the exact 1C platform
+build `8.3.27.2490`. The installer therefore requires a separate typed
+experimental confirmation unless exact-build compatibility has been officially
+confirmed. It does not install the 1C server platform itself. Remote pgAdmin
+access is configured separately; if the 1C application server is on another
+host, its source network must also be authorized before that server can connect.
 
 ## Safety principles
 
 1. Never infer that a disk is empty only because it is not mounted.
 2. Never select the OS disk, removable media, mounted devices, active swap,
    LVM/PV, existing RAID members, or devices with holders as RAID candidates.
-3. Show exact device paths, model, serial and size before any future destructive
-   operation; require an explicit typed confirmation.
+3. Show exact device paths, model, serial and size before destructive operations;
+   require an explicit typed confirmation containing all selected device paths.
 4. Do not silently overwrite an existing RAID array, filesystem, PostgreSQL
    cluster, or configuration file.
 5. Disable `postgresql-common` automatic main-cluster creation before installing

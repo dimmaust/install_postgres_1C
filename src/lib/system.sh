@@ -27,13 +27,16 @@ ask_system_upgrade() {
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
         log_ok "Обновление пакетов завершено."
+        if [[ -e /var/run/reboot-required ]]; then
+            die "Обновление требует перезагрузки. Автоматическая перезагрузка запрещена. Выполните reboot вручную и повторно запустите установщик."
+        fi
     else
         log_warn "Обновление системы пропущено по выбору администратора."
     fi
 }
 
 install_prerequisites() {
-    local packages=(mdadm parted gdisk util-linux rsync smartmontools e2fsprogs bzip2 whiptail python3 ca-certificates)
+    local packages=(mdadm parted gdisk util-linux iproute2 rsync smartmontools e2fsprogs bzip2 whiptail python3 ca-certificates ssl-cert)
     log_info "Будут установлены инструменты диагностики дисков и RAID: ${packages[*]}"
     if ask_yes_no_default_yes "Установить перечисленные пакеты?"; then
         DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"

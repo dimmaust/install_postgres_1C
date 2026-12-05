@@ -19,6 +19,8 @@ explicit confirmation that identifies the affected disks.
 | Data filesystem | ext4 |
 | RAID manager | mdadm |
 | PostgreSQL port | 5432 |
+| Cluster locale | ru_RU.UTF-8 |
+| Database encoding | UTF8 |
 | Authentication | SCRAM-SHA-256 |
 
 The archive filename is not proof of package identity. The installer must read
@@ -29,12 +31,13 @@ architecture before installation.
 
 1. Require root privileges (re-exec through sudo only after informing the user).
 2. Verify Ubuntu 24.04 and amd64. Stop on unsupported systems.
-3. Search the repository root and `packages/` for supported archive formats.
-4. Show every discovered archive with size and modification time; ask the user
-   to choose one. Never silently choose when multiple candidates exist.
-5. Verify archive integrity and list its contents before extracting.
-6. Extract to a private temporary directory and inspect every `.deb` using
-   `dpkg-deb -f` and control scripts using `dpkg-deb -e`.
+3. Search the repository root and `packages/` for `.tar.bz2` archives.
+4. Show every discovered archive with size and modification time. Automatically
+   select only when exactly one candidate exists; ask when there are multiple.
+5. Verify archive integrity and the pinned SHA-256 before extracting.
+6. Safely extract regular `.deb` files to a private temporary directory and
+   inspect every package using `dpkg-deb -f` and control scripts using
+   `dpkg-deb -e`.
 7. Require a server package named `postgresql-18`, version matching
    `18.6-13.1C`, architecture `amd64`. Also verify the matching client package.
 8. Show the package inventory and dependency requirements before continuing.
@@ -47,7 +50,8 @@ explain how to resume.
 
 Install only the required tools after confirmation. Expected utility set:
 `mdadm`, `parted`, `gdisk`, `util-linux`, `rsync`, `smartmontools`,
-`e2fsprogs`, `bzip2`, `whiptail`, `python3`, `ca-certificates`.
+`e2fsprogs`, `bzip2`, `whiptail`, `python3`, `ca-certificates`, `iproute2`,
+`ssl-cert`.
 Package dependencies for PostgreSQL must be derived from the selected `.deb`
 metadata and resolved through APT, not guessed.
 
@@ -77,6 +81,10 @@ reason for inclusion/exclusion.
 - RAID10: data, `pg_wal`, and text logs on that array. Do not split directories.
 - Two RAID1 arrays: data and `pg_wal` on array 1; PostgreSQL text logs on array 2.
 
+Default mount points are `/srv/postgresql/data` for the PGDATA filesystem and
+`/srv/postgresql/log` for the separate log array. With one array, text logs are
+stored in `/srv/postgresql/data/log` on the same filesystem.
+
 RAID arrays use GPT partitions with Linux RAID type, mdadm metadata 1.2 and ext4.
 Array UUIDs are used for persistent assembly/mount configuration. Add mdadm
 configuration, `/etc/fstab` entries and initramfs updates idempotently. Wait for
@@ -90,11 +98,12 @@ phrase. Never use `--force` to override existing signatures automatically.
 
 The inspected archive uses Debian packages and `postgresql-common`. Its server
 package post-installation path can create a default `18/main` cluster. Before
-installing `postgresql-18`, set `create_main_cluster = off` in
+installing `postgresql-18`, set `create_main_cluster = false` in
 `/etc/postgresql-common/createcluster.conf` (preserving and backing up any
 existing file). Then create the cluster explicitly with `pg_createcluster`,
 using the target RAID data directory and an explicit log file location where
-the selected layout requires it.
+the selected layout requires it. Generate `ru_RU.UTF-8` before initialization
+and explicitly pass the locale and UTF8 encoding to `pg_createcluster`.
 
 Do not install a default cluster on `/var/lib/postgresql` and then move it.
 Verify the actual cluster version, service name, data directory and log
@@ -112,21 +121,26 @@ available for recovery.
 
 Ask whether remote access is needed and request either one client IP (/32) or
 one explicit CIDR subnet. Configure `listen_addresses`, a narrowly scoped
-`pg_hba.conf` SCRAM rule, and UFW only if UFW is active/selected. Do not open
-5432 to `0.0.0.0/0` or `::/0` by default. Verify access from the selected client.
+`hostssl` SCRAM rule and TLS. Configure UFW only if it is active, has default
+incoming policy `deny`, and has no conflicting rules for TCP/5432. Do not open
+5432 to `0.0.0.0/0` or `::/0` by default. Provide connection test instructions
+for the selected client.
 
 ## 9. 1C profile and tuning
 
-Do not apply arbitrary tuning values. Collect RAM, CPU count, storage layout,
-and expected concurrent 1C users. Apply only parameters backed by the
-documentation for the exact PostgreSQL 1C build and 1C platform. Keep a record
-of every changed setting and its source/rationale. Do not enable every packaged
-extension automatically; verify availability and activate only those required
-by the documented 1C configuration.
+Do not apply arbitrary tuning values. Collect RAM, physical CPU core count,
+reserved memory, storage layout and expected concurrent 1C sessions. The
+installer may offer the official general 1C PostgreSQL starting profile, but it
+must show the calculations and obtain confirmation. Clearly distinguish this
+general guidance from settings validated for the exact PostgreSQL 1C build and
+platform. Keep a record of every changed setting and its source/rationale. Do
+not enable every packaged extension automatically.
 
 Target platform is 8.3.27.2490. The exact platform/build compatibility with
 PostgreSQL 18.6-13.1C must be explicitly confirmed from official 1C release
-documentation before the installer reports full compatibility.
+documentation before the installer reports full compatibility. While it
+remains unconfirmed, require a separate typed experimental-installation phrase
+before APT changes or disk operations.
 
 ## 10. Verification and recovery
 

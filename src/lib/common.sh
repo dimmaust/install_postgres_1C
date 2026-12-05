@@ -20,6 +20,16 @@ pause_enter() {
     read -r -p "Нажмите Enter для продолжения... " _ || true
 }
 
+setup_logging() {
+    local log_dir=/var/log/postgresql-1c-installer
+    mkdir -p "$log_dir"
+    LOG_FILE="${log_dir}/installer-$(date +%Y%m%d-%H%M%S)-$$.log"
+    touch "$LOG_FILE"
+    chmod 0600 "$LOG_FILE"
+    exec > >(tee -a "$LOG_FILE") 2>&1
+    log_info "Журнал установки: $LOG_FILE"
+}
+
 ask_yes_no_default_yes() {
     local answer
     while true; do
@@ -37,16 +47,33 @@ print_banner() {
     printf '  PostgreSQL 1C Installer\n'
     printf '  Ubuntu Server %s / PostgreSQL %s\n' "${TARGET_UBUNTU_RELEASE}" "${TARGET_POSTGRESQL_VERSION}"
     printf '%s\n\n' '============================================================'
-    log_warn "Текущая версия выполняет только предварительные проверки."
-    log_warn "Разметка дисков, создание RAID и установка PostgreSQL пока отключены."
+    log_warn "Установщик может разметить выбранные диски и создать RAID. Перед этим будут показаны устройства, серийные номера и схема размещения."
+    log_warn "Деструктивный этап запускается только после отдельного ввода точной фразы подтверждения."
 }
 
 require_root() {
     if (( EUID != 0 )); then
-        die "Запустите скрипт от root: sudo ${ROOT_DIR}/install.sh"
+        log_warn "Для установки требуются права root. Повторный запуск через sudo."
+        command -v sudo >/dev/null 2>&1 || die "sudo не найден. Запустите скрипт от root вручную."
+        exec sudo bash "${ROOT_DIR}/install.sh" "$@"
     fi
 }
 
 require_command() {
     command -v "$1" >/dev/null 2>&1 || die "Не найдена обязательная команда: $1"
+}
+
+validate_managed_block() {
+    local file="$1" marker="$2" begin_count=0 end_count=0 begin_line=0 end_line=0
+    [[ -f "$file" ]] || return 0
+    begin_count="$(grep -Fc "# BEGIN ${marker}" "$file" || true)"
+    end_count="$(grep -Fc "# END ${marker}" "$file" || true)"
+    if (( begin_count != end_count || begin_count > 1 )); then
+        die "Повреждены маркеры управляемого блока '${marker}' в ${file}. Автоматическая правка остановлена."
+    fi
+    if (( begin_count == 1 )); then
+        begin_line="$(grep -nF "# BEGIN ${marker}" "$file" | cut -d: -f1)"
+        end_line="$(grep -nF "# END ${marker}" "$file" | cut -d: -f1)"
+        (( begin_line < end_line )) || die "Неверный порядок маркеров '${marker}' в ${file}."
+    fi
 }

@@ -12,6 +12,6 @@ source "${ROOT_DIR}/config/target.conf"
 
 grep -q 'RAID10' "${ROOT_DIR}/docs/INSTALLER_SPEC.md"
 grep -q 'pg_wal' "${ROOT_DIR}/docs/INSTALLER_SPEC.md"
-grep -q 'create_main_cluster = off' "${ROOT_DIR}/docs/INSTALLER_SPEC.md"
+grep -q 'create_main_cluster = false' "${ROOT_DIR}/docs/INSTALLER_SPEC.md"
 
 echo "Static archive/configuration contract: PASS"
